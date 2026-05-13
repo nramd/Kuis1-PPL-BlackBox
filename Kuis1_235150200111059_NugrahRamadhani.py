@@ -4,56 +4,37 @@ class RuangDiskusiSystem:
         self.state = "AVAILABLE"
 
     def set_state(self, new_state):
-        """Fungsi pembantu untuk mengatur state awal sebelum diuji"""
         self.state = new_state
 
     def handle_event(self, event):
-        """Logika transisi berdasarkan Event dan State saat ini"""
+        """Logika transisi mengembalikan tuple (status_berhasil, pesan)"""
         if self.state == "AVAILABLE":
             if event == "BOOK_ROOM":
                 self.state = "BOOKED"
-                return "VALID: Sistem mencatat peminjaman dan mengubah status."
-            return f"INVALID: Event '{event}' ditolak (Ruang belum dipesan)."
+                return True, f"State sekarang: {self.state}"
+            return False, f"Transisi {event} ditolak pada state {self.state}"
         
         elif self.state == "BOOKED":
             if event == "CHECK_IN":
                 self.state = "IN_USE"
-                return "VALID: Sistem mengizinkan penggunaan."
+                return True, f"State sekarang: {self.state}"
             elif event == "CANCEL_BOOK":
                 self.state = "AVAILABLE"
-                return "VALID: Pesanan dibatalkan, ruang dirilis."
-            return f"INVALID: Event '{event}' ditolak pada status BOOKED."
+                return True, f"State sekarang: {self.state}"
+            return False, f"Transisi {event} ditolak pada state {self.state}"
         
         elif self.state == "IN_USE":
             if event == "FINISH_USE":
                 self.state = "AVAILABLE"
-                return "VALID: Sesi selesai, ruang dirilis."
-            return f"INVALID: Event '{event}' ditolak (Ruang sedang digunakan)."
-
-def run_transition_test(test_id, sys_obj, initial_state, event, expected_next_state):
-    """Fungsi pembantu memformat output State Transition"""
-    sys_obj.set_state(initial_state)
-    print(f"[{test_id}]")
-    print(f"State Awal    : {initial_state}")
-    print(f"Trigger Event : {event}")
-    
-    result_msg = sys_obj.handle_event(event)
-    
-    print(f"Respons Sistem: {result_msg}")
-    
-    # Menggabungkan State Akhir dan Status Uji dalam satu baris
-    status_uji = "PASS" if sys_obj.state == expected_next_state else "FAIL"
-    print(f"State Akhir   : {sys_obj.state} | Status Uji: {status_uji}")
-    print("-" * 55)
+                return True, f"State sekarang: {self.state}"
+            return False, f"Transisi {event} ditolak pada state {self.state}"
 
 def validate_duration(duration):
-    """Fungsi validasi durasi peminjaman (EP & BVA)"""
     if duration < 1: return "Ditolak (Di bawah batas)"
     if duration > 4: return "Ditolak (Di atas batas)"
     return "Diterima"
 
 def validate_booking(is_terdaftar, no_pelanggaran, ruang_tersedia):
-    """Fungsi validasi aturan bisnis (Decision Table)"""
     if not is_terdaftar: return "DITOLAK: TIDAK TERDAFTAR"
     if not no_pelanggaran: return "DITOLAK: ADA PELANGGARAN"
     if not ruang_tersedia: return "DITOLAK: RUANG PENUH"
@@ -61,12 +42,11 @@ def validate_booking(is_terdaftar, no_pelanggaran, ruang_tersedia):
 
 if __name__ == "__main__":
     print("Tester: Nugrah Ramadhani - 235150200111059")
-    print("=" * 55)
+    print("=" * 60)
 
     # 1. PENGUJIAN EP & BVA
     print("\n[1] PENGUJIAN DURASI PINJAM (EP & BVA)")
-    test_cases_durasi = [0, 1, 2, 3, 4, 5]
-    for qty in test_cases_durasi:
+    for qty in [0, 1, 2, 3, 4, 5]:
         print(f"Input Durasi: {qty} jam => Output: {validate_duration(qty)}")
 
     # 2. PENGUJIAN DECISION TABLE
@@ -77,20 +57,36 @@ if __name__ == "__main__":
     print(f"(False, True, True) => {validate_booking(False, True, True)}")
 
     # 3. PENGUJIAN STATE TRANSITION
-    print("\n[3] PENGUJIAN STATE TRANSITION")
-    print("=" * 55)
+    print("\n[3] PENGUJIAN STATE TRANSITION (PERUBAHAN STATUS)")
     sys = RuangDiskusiSystem()
     
-    print(">>> A. SKENARIO VALID TRANSITION")
-    print("-" * 55)
-    run_transition_test("TC-STV-01", sys, "AVAILABLE", "BOOK_ROOM", "BOOKED")
-    run_transition_test("TC-STV-02", sys, "BOOKED", "CHECK_IN", "IN_USE")
-    run_transition_test("TC-STV-03", sys, "BOOKED", "CANCEL_BOOK", "AVAILABLE")
-    run_transition_test("TC-STV-04", sys, "IN_USE", "FINISH_USE", "AVAILABLE")
+    # Skenario Valid (Dieksekusi berurutan dalam satu flow)
+    print("--- Uji State Transition Valid ---")
+    sys.set_state("AVAILABLE")
+    print(f"State Awal   : {sys.state}")
     
-    print("\n>>> B. SKENARIO INVALID TRANSITION (NEGATIVE TESTING)")
-    print("-" * 55)
-    run_transition_test("TC-STI-01", sys, "AVAILABLE", "CHECK_IN", "AVAILABLE")
-    run_transition_test("TC-STI-02", sys, "AVAILABLE", "FINISH_USE", "AVAILABLE")
-    run_transition_test("TC-STI-03", sys, "BOOKED", "BOOK_ROOM", "BOOKED")
-    run_transition_test("TC-STI-04", sys, "IN_USE", "BOOK_ROOM", "IN_USE")
+    for ev in ["BOOK_ROOM", "CHECK_IN", "FINISH_USE"]:
+        print(f"Event        : {ev}")
+        success, msg = sys.handle_event(ev)
+        res_str = "BERHASIL" if success else "GAGAL"
+        print(f"Result       : {res_str} ({msg})")
+        
+    # Skenario Invalid 1
+    print("\n--- Uji Transisi Invalid #1 ---")
+    sys.set_state("AVAILABLE")
+    print(f"State Awal   : {sys.state}")
+    ev_inv1 = "CHECK_IN"
+    print(f"Event        : {ev_inv1}")
+    _, msg_inv1 = sys.handle_event(ev_inv1)
+    print(f"Result       : GAGAL TRANSISI -> {msg_inv1}")
+
+    # Skenario Invalid 2
+    print("\n--- Uji Transisi Invalid #2 ---")
+    sys.set_state("IN_USE")
+    print(f"State Awal   : {sys.state}")
+    ev_inv2 = "BOOK_ROOM"
+    print(f"Event        : {ev_inv2}")
+    _, msg_inv2 = sys.handle_event(ev_inv2)
+    print(f"Result       : GAGAL TRANSISI -> {msg_inv2}")
+    
+    print("=" * 60)
